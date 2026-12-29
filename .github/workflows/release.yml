@@ -91,8 +91,18 @@ jobs:
           # own (autoUpdateFrom.<major> in gradle.properties). UniversalAdmin's
           # update check reads its name; it is not for Modrinth.
           mapfile -t MARKER < <(find build/auto-update -name 'auto-update-from-*.txt')
+          # The oldest UniversalAdmin it runs with: UniversalAdmin 2.6 and newer
+          # reads the name of this file too, and does not install the extension
+          # on an older one.
+          OLDEST="$(sed -n 's/^oldestUniversaladminVersion=//p' gradle.properties | tr -d '[:space:]')"
+          if ! [[ "$OLDEST" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::oldestUniversaladminVersion in gradle.properties is not a version like 2.6.0: '$OLDEST'"
+            exit 1
+          fi
+          NEEDS="build/needs-universaladmin-${OLDEST}.txt"
+          echo "This version runs with UniversalAdmin ${OLDEST} and newer." > "$NEEDS"
           gh release create "$GITHUB_REF_NAME" "${{ steps.artifact.outputs.jar }}" "${{ steps.artifact.outputs.jar }}.sha256" \
-            "${MARKER[@]}" \
+            "${MARKER[@]}" "$NEEDS" \
             --title "UniversalAdmin TAB ${VERSION}" --notes-file release-notes.md
 
       - name: Publish to Modrinth
