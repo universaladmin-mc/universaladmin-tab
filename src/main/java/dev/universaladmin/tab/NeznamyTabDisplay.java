@@ -4,6 +4,7 @@ import java.util.UUID;
 import me.neznamy.tab.api.TabAPI;
 import me.neznamy.tab.api.TabPlayer;
 import me.neznamy.tab.api.nametag.NameTagManager;
+import me.neznamy.tab.api.placeholder.PlayerPlaceholder;
 import me.neznamy.tab.api.tablist.TabListFormatManager;
 
 /**
@@ -22,6 +23,19 @@ final class NeznamyTabDisplay implements TabDisplay {
     public String knownName(UUID playerId) {
         TabPlayer player = player(playerId);
         return player == null ? null : player.getName();
+    }
+
+    @Override
+    public void playerPlaceholder(UUID playerId, String name) {
+        TabPlayer player = player(playerId);
+        // Without an interval TAB asks for the name only once per player: what is set here stays.
+        if (player != null && TabAPI.getInstance().getPlaceholderManager().getPlaceholder("%player%") instanceof PlayerPlaceholder placeholder) {
+            if (name == null) {
+                placeholder.update(player);
+            } else {
+                placeholder.updateValue(player, name);
+            }
+        }
     }
 
     @Override

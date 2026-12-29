@@ -45,6 +45,39 @@ class TabSyncTest {
         assertEquals("Admin", display.profileName.get(admin));
     }
 
+    /** TAB makes the name of the scoreboard team, and with it the place in the list, of its placeholder. */
+    @Test
+    void theTeamNameFollowsTheNickAndIsTabsOwnAgainAfterwards() {
+        assertEquals("6AdminA", display.teamName(admin));
+        status.nicks.put(admin, "Notch");
+
+        sync.refresh(List.of(admin), status, SETTINGS);
+        assertEquals("6NotchA", display.teamName(admin));
+
+        status.nicks.put(admin, "Jeb");
+        sync.refresh(List.of(admin), status, SETTINGS);
+        assertEquals("6JebA", display.teamName(admin));
+
+        display.calls.clear();
+        sync.refresh(List.of(admin), status, SETTINGS);
+        assertEquals(List.of(), display.calls, "nothing changed, nothing sent");
+
+        status.nicks.remove(admin);
+        sync.refresh(List.of(admin), status, SETTINGS);
+        assertEquals("6AdminA", display.teamName(admin));
+        assertNull(display.placeholder.get(admin), "TAB's own value, not a copy of it");
+    }
+
+    /** Otherwise the real name would go into one more team name, the one of the nick group. */
+    @Test
+    void theNameChangesBeforeTheGroup() {
+        status.nicks.put(admin, "Notch");
+
+        sync.refresh(List.of(admin), status, SETTINGS);
+
+        assertEquals(List.of("placeholder", "group", "name"), display.calls);
+    }
+
     @Test
     void someoneWhoJoinedNickedIsListedUnderTheirOwnNameAfterwards() {
         display.knownName = "Notch";
@@ -53,7 +86,22 @@ class TabSyncTest {
         sync.refresh(List.of(admin), status, SETTINGS);
 
         assertEquals("&bAdmin", display.name.get(admin));
+        assertEquals("6AdminA", display.teamName(admin));
         assertNull(display.group.get(admin));
+    }
+
+    /** Without a customtabname in groups.yml, TAB takes the name it knows, not its placeholder. */
+    @Test
+    void aGroupWithoutAConfiguredNameShowsTheNickAsWell() {
+        display.configuredName = display.knownName;
+        status.nicks.put(admin, "Notch");
+
+        sync.refresh(List.of(admin), status, SETTINGS);
+        assertEquals("Notch", display.name.get(admin));
+
+        status.nicks.remove(admin);
+        sync.refresh(List.of(admin), status, SETTINGS);
+        assertNull(display.name.get(admin));
     }
 
     @Test
@@ -63,7 +111,7 @@ class TabSyncTest {
 
         sync.refresh(List.of(admin), status, SETTINGS);
 
-        assertEquals(List.of("group"), display.calls);
+        assertEquals(List.of("placeholder", "group"), display.calls);
         assertEquals("default", display.group.get(admin));
     }
 
@@ -108,8 +156,20 @@ class TabSyncTest {
 
         sync.giveBack();
 
-        assertEquals(List.of("group", "name"), display.calls);
+        assertEquals(List.of("placeholder", "group", "name"), display.calls);
         assertNull(display.group.get(admin));
+        assertEquals("6AdminA", display.teamName(admin));
+    }
+
+    /** A refresh for a player who has just loaded may already wait for the next tick. */
+    @Test
+    void afterStoppingNothingIsSetAgain() {
+        status.nicks.put(admin, "Notch");
+        sync.giveBack();
+
+        sync.refresh(List.of(admin), status, SETTINGS);
+
+        assertEquals(List.of(), display.calls);
     }
 
     @Test
@@ -121,7 +181,7 @@ class TabSyncTest {
         sync.forgetAll();
         sync.refresh(List.of(admin), status, SETTINGS);
 
-        assertEquals(List.of("group", "name"), display.calls);
+        assertEquals(List.of("placeholder", "group", "name"), display.calls);
     }
 
     /** TAB reports a reload from its own thread, possibly while the values of a player are being set. */
@@ -135,7 +195,7 @@ class TabSyncTest {
 
         sync.refresh(List.of(admin), status, SETTINGS);
 
-        assertEquals(List.of("group", "name"), display.calls);
+        assertEquals(List.of("placeholder", "group", "name"), display.calls);
     }
 
     @Test
@@ -170,7 +230,7 @@ class TabSyncTest {
 
         sync.giveBack();
 
-        assertEquals(List.of("group", "name"), display.calls);
+        assertEquals(List.of("placeholder", "group", "name"), display.calls);
         assertNull(display.group.get(admin));
     }
 
@@ -201,6 +261,7 @@ class TabSyncTest {
         boolean loaded = true;
         String knownName = "Admin";
         String configuredName = "%player%";
+        final Map<UUID, String> placeholder = new HashMap<>();
         final Map<UUID, String> profileName = new HashMap<>();
         final Map<UUID, String> group = new HashMap<>();
         final Map<UUID, String> name = new HashMap<>();
@@ -216,6 +277,17 @@ class TabSyncTest {
         @Override
         public String knownName(UUID playerId) {
             return knownName;
+        }
+
+        /** What TAB makes of the sorting types GROUPS and PLACEHOLDER_A_TO_Z:%player% of its default configuration. */
+        String teamName(UUID playerId) {
+            return "6" + Optional.ofNullable(placeholder.get(playerId)).orElse(knownName) + "A";
+        }
+
+        @Override
+        public void playerPlaceholder(UUID playerId, String value) {
+            calls.add("placeholder");
+            placeholder.put(playerId, value);
         }
 
         @Override

@@ -14,9 +14,17 @@ interface TabDisplay {
 
     /**
      * The name TAB knows the player by - the one they joined with, also
-     * when that was a nick. Its {@code %player%} placeholder shows it.
+     * when that was a nick.
      */
     String knownName(UUID playerId);
+
+    /**
+     * What TAB's {@code %player%} placeholder gives for the player instead
+     * of the {@linkplain #knownName known name}. Everything TAB is
+     * configured to make of it follows, above all the sorting and the names
+     * of the scoreboard teams, which every client is told.
+     */
+    void playerPlaceholder(UUID playerId, String name);
 
     /**
      * Tells TAB the name the player's profile has now, for everything TAB

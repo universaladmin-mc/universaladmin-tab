@@ -15,9 +15,11 @@ import dev.universaladmin.status.PlayerStatus;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 import me.neznamy.tab.api.TabAPI;
 import me.neznamy.tab.api.event.EventBus;
 import me.neznamy.tab.api.event.EventHandler;
+import me.neznamy.tab.api.event.player.PlayerLoadEvent;
 import me.neznamy.tab.api.event.plugin.TabLoadEvent;
 import org.bukkit.entity.Player;
 import org.bukkit.event.Listener;
@@ -25,10 +27,10 @@ import org.bukkit.event.player.PlayerQuitEvent;
 
 /**
  * Everything UniversalAdmin TAB adds while the module is enabled: its
- * settings, and a check twice a second that brings TAB in line with
- * nicks, vanish and staff mode ({@link TabSync}). Vanished players are
- * hidden by TAB itself - UniversalAdmin sets the {@code vanished} metadata
- * TAB looks for.
+ * settings, and a check twice a second - and whenever TAB has loaded a
+ * player - that brings TAB in line with nicks, vanish and staff mode
+ * ({@link TabSync}). Vanished players are hidden by TAB itself -
+ * UniversalAdmin sets the {@code vanished} metadata TAB looks for.
  */
 final class TabModule implements Module {
 
@@ -105,12 +107,28 @@ final class TabModule implements Module {
         context.resources().task(platform.plugin().getServer().getScheduler().runTaskTimer(
                 platform.plugin(), refresh, REFRESH_TICKS, REFRESH_TICKS));
 
-        // A /tab reload drops everything set through TAB's API.
         EventBus events = TabAPI.getInstance().getEventBus();
         if (events != null) {
-            EventHandler<TabLoadEvent> reloaded = event -> sync.forgetAll();
+            // Both events come from TAB's own thread. Until the refresh, TAB shows a nicked player with their rank.
+            AtomicBoolean waiting = new AtomicBoolean();
+            Runnable refreshNow = () -> {
+                if (platform.plugin().isEnabled() && waiting.compareAndSet(false, true)) {
+                    platform.plugin().getServer().getScheduler().runTask(platform.plugin(), () -> {
+                        waiting.set(false);
+                        refresh.run();
+                    });
+                }
+            };
+            // A /tab reload drops everything set through TAB's API.
+            EventHandler<TabLoadEvent> reloaded = event -> {
+                sync.forgetAll();
+                refreshNow.run();
+            };
+            EventHandler<PlayerLoadEvent> joined = event -> refreshNow.run();
             events.register(TabLoadEvent.class, reloaded);
+            events.register(PlayerLoadEvent.class, joined);
             context.resources().closeable(() -> events.unregister(reloaded));
+            context.resources().closeable(() -> events.unregister(joined));
         }
         context.registerListener(new Listener() {
             @org.bukkit.event.EventHandler
