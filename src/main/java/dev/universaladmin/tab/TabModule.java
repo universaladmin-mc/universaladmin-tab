@@ -74,7 +74,7 @@ final class TabModule implements Module {
                 .description("The markers also go after the name tag above the head, not only in the tab list.")
                 .build());
 
-        TabSync sync = new TabSync(new NeznamyTabDisplay());
+        TabSync sync = new TabSync(new NeznamyTabDisplay(), context.logger());
         TabSync.Status status = new TabSync.Status() {
             @Override
             public String shownName(UUID playerId) {

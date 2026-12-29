@@ -1,11 +1,13 @@
 package dev.universaladmin.tab;
 
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 /**
  * Brings TAB in line with UniversalAdmin, player by player, on every
@@ -16,6 +18,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * players in staff mode get a marker after their name. Only what changed
  * is sent to TAB, and only values this class set are ever given back -
  * TAB's own configuration and other plugins' API values stay untouched.
+ * Everything but {@link #forgetAll} belongs to the main thread.
  */
 final class TabSync {
 
@@ -41,59 +44,83 @@ final class TabSync {
         boolean staffMode(UUID playerId);
     }
 
-    private record Applied(String group, String name, String suffix, String tagSuffix) {
+    /** What this class has set for a player; {@code null} is TAB's own value. */
+    private static final class Applied {
 
-        static final Applied NONE = new Applied(null, null, null, null);
+        private String group;
+        private String name;
+        private String suffix;
+        private String tagSuffix;
     }
 
     private static final String PLAYER_PLACEHOLDER = "%player%";
 
-    private final TabDisplay display;
-    private final Map<UUID, Applied> applied = new ConcurrentHashMap<>();
+    /** So many rounds in a row must fail before it is worth a line in the log - TAB reloading takes one or two. */
+    static final int PATIENCE = 10;
 
-    TabSync(TabDisplay display) {
+    private final TabDisplay display;
+    private final Logger logger;
+    private final Map<UUID, Applied> applied = new HashMap<>();
+    private volatile boolean tabReloaded;
+    private int failedRounds;
+
+    TabSync(TabDisplay display, Logger logger) {
         this.display = display;
+        this.logger = logger;
     }
 
     void refresh(Collection<UUID> online, Status status, Settings settings) {
+        if (tabReloaded) {
+            tabReloaded = false;
+            applied.clear();
+        }
+        RuntimeException problem = null;
         for (UUID playerId : online) {
-            if (display.loaded(playerId)) {
-                refresh(playerId, status, settings);
+            try {
+                if (display.loaded(playerId)) {
+                    refresh(playerId, status, settings);
+                }
+            } catch (RuntimeException e) {
+                // TAB is reloading, or the player is just leaving: the others go on, this one is tried again.
+                problem = e;
             }
+        }
+        failedRounds = problem == null ? 0 : failedRounds + 1;
+        if (failedRounds == PATIENCE) {
+            logger.log(Level.WARNING, "TAB does not take the changes of UniversalAdminTAB - nicks, vanish and staff mode may not "
+                    + "show there until it does. (Said once.)", problem);
         }
     }
 
     private void refresh(UUID playerId, Status status, Settings settings) {
-        Applied before = applied.getOrDefault(playerId, Applied.NONE);
+        // Noted value by value: if TAB fails in between, what was set before can still be given back.
+        Applied set = applied.computeIfAbsent(playerId, id -> new Applied());
         Optional<String> nick = status.nick(playerId);
 
         String group = nick.isPresent() && !settings.nickGroup().isBlank() ? settings.nickGroup() : null;
-        if (!Objects.equals(group, before.group())) {
+        if (!Objects.equals(group, set.group)) {
             display.group(playerId, group);
+            set.group = group;
         }
         String shown = status.shownName(playerId);
         display.profileName(playerId, shown);
         String name = shown.equals(display.knownName(playerId)) ? null : nameFor(playerId, shown);
-        if (!Objects.equals(name, before.name())) {
+        if (!Objects.equals(name, set.name)) {
             display.name(playerId, name);
+            set.name = name;
         }
 
         String marker = (status.vanished(playerId) ? settings.vanishMarker() : "")
                 + (status.staffMode(playerId) ? settings.staffModeMarker() : "");
         String suffix = withMarker(display.configuredSuffix(playerId), marker);
-        if (!Objects.equals(suffix, before.suffix())) {
+        if (!Objects.equals(suffix, set.suffix)) {
             display.suffix(playerId, suffix);
+            set.suffix = suffix;
         }
         String tagSuffix = settings.markersOnNameTags() ? withMarker(display.configuredTagSuffix(playerId), marker) : null;
-        if (!Objects.equals(tagSuffix, before.tagSuffix())) {
+        if (!Objects.equals(tagSuffix, set.tagSuffix)) {
             display.tagSuffix(playerId, tagSuffix);
-        }
-
-        Applied now = new Applied(group, name, suffix, tagSuffix);
-        if (now.equals(Applied.NONE)) {
-            applied.remove(playerId);
-        } else {
-            applied.put(playerId, now);
+            set.tagSuffix = tagSuffix;
         }
     }
 
@@ -123,30 +150,44 @@ final class TabSync {
         applied.remove(playerId);
     }
 
-    /** TAB reloaded and dropped every value set through its API - the next refresh sets them again. */
+    /**
+     * TAB reloaded and dropped every value set through its API - the next
+     * refresh sets them again. TAB says so from its own thread, possibly in
+     * the middle of a refresh, so this only leaves a note.
+     */
     void forgetAll() {
-        applied.clear();
+        tabReloaded = true;
     }
 
     /** Gives every value this class set back to TAB's configuration - when the extension stops. */
     void giveBack() {
-        applied.forEach((playerId, values) -> {
-            if (!display.loaded(playerId)) {
-                return;
-            }
-            if (values.group() != null) {
-                display.group(playerId, null);
-            }
-            if (values.name() != null) {
-                display.name(playerId, null);
-            }
-            if (values.suffix() != null) {
-                display.suffix(playerId, null);
-            }
-            if (values.tagSuffix() != null) {
-                display.tagSuffix(playerId, null);
-            }
-        });
+        if (!tabReloaded) {
+            applied.forEach((playerId, set) -> {
+                try {
+                    giveBack(playerId, set);
+                } catch (RuntimeException e) {
+                    // TAB stops as well, and its values with it.
+                }
+            });
+        }
         applied.clear();
+    }
+
+    private void giveBack(UUID playerId, Applied set) {
+        if (!display.loaded(playerId)) {
+            return;
+        }
+        if (set.group != null) {
+            display.group(playerId, null);
+        }
+        if (set.name != null) {
+            display.name(playerId, null);
+        }
+        if (set.suffix != null) {
+            display.suffix(playerId, null);
+        }
+        if (set.tagSuffix != null) {
+            display.tagSuffix(playerId, null);
+        }
     }
 }

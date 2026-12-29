@@ -1,0 +1,16 @@
+# The settings of UniversalAdmin TAB in /admin settings.
+settings:
+  entry:
+    tab:
+      nick-group:
+        name: "TAB group for nicks"
+        description: "The TAB group nicked players are shown in - its prefix, suffix and sorting, so a nick does not give away the rank. Empty: they keep their own."
+      vanish-marker:
+        name: "Vanish marker"
+        description: "Added after the name of vanished players - only staff who can see them notice it. Empty: none."
+      staff-mode-marker:
+        name: "Staff mode marker"
+        description: "Added after the name of players in staff mode. Empty: none."
+      markers-on-name-tags:
+        name: "Markers on name tags"
+        description: "The markers also go after the name above the head, not only in the tab list."
