@@ -2,6 +2,20 @@
 
 Format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [2.0.1] - 2026-12-29
+
+### Fixed
+
+- The real name of a nicked player was still in the name of their scoreboard
+  team (`4Willow_KA`), where a modified client can read it, and their place in
+  the list followed it. TAB now uses the nick for both, and for everything else
+  you make of `%player%` in its configuration. When the nick ends, it is the
+  real name again, also for somebody who joined with the nick.
+- Without a `customtabname` in TAB's `groups.yml`, the tab list showed the real
+  name of nicked players.
+- Somebody who joined with a nick was shown with their own rank for up to half a
+  second. It is one tick now.
+
 ## [2.0.0] - 2026-12-29
 
 ### Added
