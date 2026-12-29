@@ -1,0 +1,3 @@
+# What the extension uses only after checking the version of the running
+# UniversalAdmin or TAB - see BinCheck.java. Everything else must exist in the
+# oldest supported versions. Nothing at the moment.
