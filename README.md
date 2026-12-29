@@ -18,7 +18,7 @@ all-in-one admin plugin for Paper.
 
 - **Nicks:** a nicked admin would still carry the prefix of their rank and stand
   at the top of the list. The extension shows them in an ordinary TAB group,
-  under the nick, with the name tag to match.
+  under the nick and in the place of the nick, with the name tag to match.
 - **Vanish:** TAB treats vanished players as vanished, in its player counts,
   layouts and name tags. Staff who see them get ` [V]` behind the name.
 - **Staff mode:** ` [Staff]` behind the name of players in staff mode.
@@ -68,6 +68,19 @@ There are no commands and no permissions.
 
 - Values for a single player in TAB's `users.yml` win over the group for nicks.
   Do not give staff who use nicks a prefix there.
+- While somebody is nicked, TAB's placeholder `%player%` is the nick, wherever
+  you use it: in the sorting and the names of the scoreboard teams, but also in
+  a header that greets the player.
+- Leave `tablist-name-formatting` on if you use TAB's layout. Without it, the
+  layout shows the name a player has joined with, and that can be the real one.
+- A nick does not hide somebody from modified clients: the UUID stays the same
+  and leads to the account, and so does the skin if they keep their own.
+  Whoever is online when a nick begins or ends can tell by the UUID who it is.
+- TAB learns of a nick within half a second, and only then changes the team name
+  and the rank. For somebody who joins with a nick it is one tick, in which TAB
+  shows them with their own rank.
+- TAB's own commands, their completions and its console messages use the name a
+  player has joined with. Only staff with TAB's permissions see them.
 - To let staff see vanished players in TAB's own features, give them TAB's
   permission `tab.seevanished`.
 - The extension only changes values it has set itself. Your TAB configuration
