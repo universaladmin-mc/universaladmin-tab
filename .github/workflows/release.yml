@@ -87,7 +87,12 @@ jobs:
         run: |
           set -euo pipefail
           VERSION="${{ steps.version.outputs.version }}"
+          # Only there when this major version may replace an older one on its
+          # own (autoUpdateFrom.<major> in gradle.properties). UniversalAdmin's
+          # update check reads its name; it is not for Modrinth.
+          mapfile -t MARKER < <(find build/auto-update -name 'auto-update-from-*.txt')
           gh release create "$GITHUB_REF_NAME" "${{ steps.artifact.outputs.jar }}" "${{ steps.artifact.outputs.jar }}.sha256" \
+            "${MARKER[@]}" \
             --title "UniversalAdmin TAB ${VERSION}" --notes-file release-notes.md
 
       - name: Publish to Modrinth

@@ -14,6 +14,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ### Changed
 
+- UniversalAdmin 2.0 and newer installs this version on its own over 1.x if
+  `update.auto-download` is on. Older ones only announce it: run
+  `/admin update` once.
 - Built against TAB 6.3.0; runs with TAB 6.0.0 and newer.
 
 ### Fixed

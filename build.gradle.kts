@@ -131,3 +131,36 @@ tasks.register("printVersion") {
     val projectVersion = project.version.toString()
     doLast { println(projectVersion) }
 }
+
+// The release asset that lets UniversalAdmin install this version over an older
+// major version on its own - only when gradle.properties has a line for this
+// major version, so a release with breaking changes is protected by default.
+// Part of `assemble`, so a mistake in that line fails every build and not first
+// the release.
+val autoUpdateMarker = tasks.register("autoUpdateMarker") {
+    group = "distribution"
+    description = "Writes auto-update-from-<version>.txt if this major version may replace an older one automatically."
+    val releaseVersion = project.version.toString()
+    val key = "autoUpdateFrom." + releaseVersion.substringBefore('.')
+    val oldest = providers.gradleProperty(key).map { it.trim() }.orElse("")
+    val folder = layout.buildDirectory.dir("auto-update")
+    inputs.property("version", releaseVersion)
+    inputs.property("oldest", oldest)
+    outputs.dir(folder)
+    doLast {
+        val target = folder.get().asFile
+        target.deleteRecursively()
+        target.mkdirs()
+        val from = oldest.get()
+        if (from.isNotEmpty()) {
+            require(Regex("""\d+\.\d+\.\d+""").matches(from)) { "$key in gradle.properties is not a version like 1.0.0: '$from'" }
+            target.resolve("auto-update-from-$from.txt").writeText(
+                "UniversalAdmin TAB $releaseVersion has no breaking changes compared with $from and newer versions: "
+                        + "servers running one of them may install it on their own.\n")
+        }
+    }
+}
+
+tasks.assemble {
+    dependsOn(autoUpdateMarker)
+}
