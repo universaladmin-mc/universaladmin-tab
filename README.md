@@ -11,14 +11,19 @@ list and name tags follow nicks, vanish and staff mode.
 
 - **Nicks:** a nicked player is shown in an ordinary TAB group - their rank's
   prefix, suffix and sorting do not give them away - with the nick as name.
+  Only values set for a single player in TAB's `users.yml` win over the
+  group; do not give staff who use nicks a prefix there.
 - **Vanish:** TAB hides vanished players by itself (UniversalAdmin sets the
   `vanished` metadata TAB looks for); staff who see them get a marker after
   the name.
 - **Staff mode:** a marker after the name of players in staff mode.
 
+The group for nicks and the markers are set in `/admin settings` or under
+`tab:` in UniversalAdmin's `config.yml`.
+
 An official extension for [UniversalAdmin](https://github.com/universaladmin-mc/UniversalAdmin),
-the free all-in-one admin plugin for Paper. Needs UniversalAdmin 1.7 or newer
-and TAB 6 or newer.
+the free all-in-one admin plugin for Paper. Needs Paper 1.21.7,
+UniversalAdmin 1.7 and TAB 6 or newer.
 
 - **Documentation:** [https://universaladmin-mc.github.io/UniversalAdmin/extensions/tab/](https://universaladmin-mc.github.io/UniversalAdmin/extensions/tab/)
 - **Download:** [Modrinth](https://modrinth.com/plugin/universaladmin-tab) or the
@@ -36,7 +41,8 @@ and TAB 6 or newer.
 It compiles against the UniversalAdmin release named in `gradle.properties`
 (from Modrinth's Maven repository) and TAB's API (from JitPack);
 `-PuniversaladminJar=<path>` builds against a local UniversalAdmin build
-instead. Releases: bump `version` in `build.gradle.kts`, add a
+instead. The build also checks the jar against the oldest and newest
+supported Paper, UniversalAdmin and TAB (`binaryCompatibility`). Releases: bump `version` in `build.gradle.kts`, add a
 `CHANGELOG.md` section, tag `v<version>` - the release workflow publishes to
 GitHub and Modrinth.
 

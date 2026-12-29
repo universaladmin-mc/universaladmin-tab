@@ -1,0 +1,16 @@
+# Die Einstellungen von UniversalAdmin TAB in /admin settings.
+settings:
+  entry:
+    tab:
+      nick-group:
+        name: "TAB-Gruppe für Nicks"
+        description: "Die TAB-Gruppe, in der genickte Spieler stehen - mit deren Präfix, Suffix und Sortierung, damit ein Nick den Rang nicht verrät. Leer: Sie behalten ihre eigene."
+      vanish-marker:
+        name: "Vanish-Markierung"
+        description: "Steht hinter dem Namen unsichtbarer Spieler - nur das Team, das sie sehen kann, bemerkt sie. Leer: keine."
+      staff-mode-marker:
+        name: "Staff-Modus-Markierung"
+        description: "Steht hinter dem Namen von Spielern im Staff-Modus. Leer: keine."
+      markers-on-name-tags:
+        name: "Markierungen über dem Kopf"
+        description: "Die Markierungen stehen auch hinter dem Namen über dem Kopf, nicht nur in der Tabliste."

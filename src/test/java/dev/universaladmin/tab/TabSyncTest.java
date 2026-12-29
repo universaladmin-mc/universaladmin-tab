@@ -11,6 +11,9 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.logging.Handler;
+import java.util.logging.LogRecord;
+import java.util.logging.Logger;
 import org.junit.jupiter.api.Test;
 
 class TabSyncTest {
@@ -20,7 +23,8 @@ class TabSyncTest {
     private final UUID admin = UUID.randomUUID();
     private final FakeDisplay display = new FakeDisplay();
     private final FakeStatus status = new FakeStatus();
-    private final TabSync sync = new TabSync(display);
+    private final List<String> log = new ArrayList<>();
+    private final TabSync sync = new TabSync(display, logger());
 
     @Test
     void aNickGetsTheNickGroupAndTheNickAsName() {
@@ -120,8 +124,80 @@ class TabSyncTest {
         assertEquals(List.of("group", "name"), display.calls);
     }
 
+    /** TAB reports a reload from its own thread, possibly while the values of a player are being set. */
+    @Test
+    void aReloadInTheMiddleOfARefreshIsNotMissed() {
+        status.nicks.put(admin, "Notch");
+        display.onGroup = sync::forgetAll;
+        sync.refresh(List.of(admin), status, SETTINGS);
+        display.onGroup = () -> { };
+        display.calls.clear();
+
+        sync.refresh(List.of(admin), status, SETTINGS);
+
+        assertEquals(List.of("group", "name"), display.calls);
+    }
+
+    @Test
+    void oneProblemDoesNotKeepTheOthersWaiting() {
+        UUID other = UUID.randomUUID();
+        display.broken.add(admin);
+        status.vanished.add(admin);
+        status.vanished.add(other);
+
+        sync.refresh(List.of(admin, other), status, SETTINGS);
+
+        assertEquals("&f [Owner] &7[V]", display.suffix.get(other));
+        assertEquals(List.of(), log, "TAB may just be reloading");
+
+        for (int i = 0; i < 50; i++) {
+            sync.refresh(List.of(admin, other), status, SETTINGS);
+        }
+        assertEquals(1, log.size(), "said once");
+
+        display.broken.clear();
+        sync.refresh(List.of(admin, other), status, SETTINGS);
+        assertEquals("&f [Owner] &7[V]", display.suffix.get(admin));
+    }
+
+    @Test
+    void whatWasSetBeforeAProblemIsStillGivenBack() {
+        status.nicks.put(admin, "Notch");
+        status.vanished.add(admin);
+        display.broken.add(admin); // fails at the suffix, after the group and the name
+        sync.refresh(List.of(admin), status, SETTINGS);
+        display.calls.clear();
+
+        sync.giveBack();
+
+        assertEquals(List.of("group", "name"), display.calls);
+        assertNull(display.group.get(admin));
+    }
+
+    private Logger logger() {
+        Logger logger = Logger.getAnonymousLogger();
+        logger.setUseParentHandlers(false);
+        logger.addHandler(new Handler() {
+            @Override
+            public void publish(LogRecord entry) {
+                log.add(entry.getMessage());
+            }
+
+            @Override
+            public void flush() {
+            }
+
+            @Override
+            public void close() {
+            }
+        });
+        return logger;
+    }
+
     private static final class FakeDisplay implements TabDisplay {
 
+        final Set<UUID> broken = new HashSet<>();
+        Runnable onGroup = () -> { };
         boolean loaded = true;
         String knownName = "Admin";
         String configuredName = "%player%";
@@ -151,6 +227,7 @@ class TabSyncTest {
         public void group(UUID playerId, String value) {
             calls.add("group");
             group.put(playerId, value);
+            onGroup.run();
         }
 
         @Override
@@ -171,6 +248,9 @@ class TabSyncTest {
 
         @Override
         public void suffix(UUID playerId, String value) {
+            if (broken.contains(playerId)) {
+                throw new IllegalStateException("not loaded");
+            }
             calls.add("suffix");
             suffix.put(playerId, value);
         }

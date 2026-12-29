@@ -2,6 +2,30 @@
 
 Format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [2.0.0] - 2026-12-29
+
+### Added
+
+- The settings have names and descriptions in English and German in
+  `/admin settings`.
+- Says in the console what is wrong when TAB is older than version 6, or
+  installed but not running because it does not support the server's
+  Minecraft version - instead of a stack trace.
+
+### Changed
+
+- Built against TAB 6.3.0; runs with TAB 6.0.0 and newer.
+
+### Fixed
+
+- A `/tab reload` at the wrong moment could leave a nicked player with their
+  own rank and name in the tab list until the nick changed.
+- One player TAB could not update (while it reloads, or while the player
+  leaves) kept everyone after them in the list from being updated, with a
+  stack trace twice a second.
+- Values set before such a problem are given back to TAB when the extension
+  stops.
+
 ## [1.7.0] - 2026-10-28
 
 ### Added
